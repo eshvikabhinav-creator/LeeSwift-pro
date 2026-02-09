@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeeSwift Pro CRM</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background: #f4f7f6; font-family: 'Segoe UI', sans-serif; }
+        .stat-card { border-radius: 15px; padding: 20px; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .priority-hot { border-left: 6px solid #dc3545 !important; }
+        .priority-cold { border-left: 6px solid #0dcaf0 !important; }
+        .card { border-radius: 15px; border: none; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark p-3 mb-4 shadow-lg">
+    <div class="container d-flex justify-content-between align-items-center">
+        <span class="navbar-brand fw-bold">🚀 RIDE IN FUTURE PRO</span>
+        <div>
+            <a href="/backup" class="btn btn-sm btn-info text-white me-2">💾 Backup DB</a>
+            <a href="/logout" class="btn btn-sm btn-outline-danger">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row g-3 mb-4 text-center">
+        <div class="col-4"><div class="stat-card bg-primary"><h6>Leads</h6><h3>{{ total }}</h3></div></div>
+        <div class="col-4"><div class="stat-card bg-danger"><h6>🔥 Hot</h6><h3>{{ hot }}</h3></div></div>
+        <div class="col-4"><div class="stat-card bg-success"><h6>Pending</h6><h3>{{ pending }}</h3></div></div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6 mx-auto"><div class="card p-3 shadow-sm"><canvas id="leadChart" height="150"></canvas></div></div>
+    </div>
+
+    <div class="card p-4 shadow-sm mb-4">
+        <form action="/add_lead" method="POST" class="row g-2">
+            <div class="col-6 col-md-3"><input type="text" name="name" class="form-control" placeholder="Client Name" required></div>
+            <div class="col-6 col-md-2"><input type="text" name="phone" class="form-control" placeholder="Phone" required></div>
+            <div class="col-6 col-md-3"><input type="date" name="fdate" class="form-control" title="Follow-up Date"></div>
+            <div class="col-3 col-md-2">
+                <select name="priority" class="form-select"><option value="Cold">❄️ Cold</option><option value="Hot">🔥 Hot</option></select>
+            </div>
+            <div class="col-3 col-md-2"><button type="submit" class="btn btn-dark w-100">Add</button></div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Lead Details</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="leadTable">
+                    {% for l in leads %}
+                    <tr class="priority-{{ l.priority|lower }}">
+                        <td>
+                            <span class="fw-bold">{{ l.client_name }}</span> 
+                            {% if l.priority == 'Hot' %}<span class="badge bg-danger">HOT</span>{% endif %}
+                            <br><small class="text-muted">{{ l.phone }}</small>
+                            <br><small class="text-primary fw-bold">📅 Next: {{ l.follow_up_date }}</small>
+                        </td>
+                        <td>
+                            <a href="/toggle_status/{{ l.id }}" class="badge text-decoration-none py-2 px-3 {% if l.status == 'Pending' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                {{ l.status }}
+                            </a>
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="https://wa.me/{{ l.phone }}?text=Hi%20{{ l.client_name }},%20this%20is%20LeeSwift%20from%20Ride%20In%20Future.%20Regarding%20your%20query..." target="_blank" class="btn btn-sm btn-success">WA</a>
+                                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#edit{{ l.id }}">Edit</button>
+                                <a href="/delete/{{ l.id }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete?')">×</a>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <div class="modal fade" id="edit{{ l.id }}" tabindex="-1">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <form action="/edit_lead/{{ l.id }}" method="POST">
+                                    <div class="modal-header border-0"><h5>Update Lead</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                                    <div class="modal-body pt-0">
+                                        <input type="text" name="name" class="form-control mb-2" value="{{ l.client_name }}">
+                                        <input type="text" name="phone" class="form-control mb-2" value="{{ l.phone }}">
+                                        <input type="date" name="fdate" class="form-control mb-2" value="{{ l.follow_up_date }}">
+                                        <select name="priority" class="form-select mb-2">
+                                            <option value="Hot" {% if l.priority == 'Hot' %}selected{% endif %}>🔥 Hot</option>
+                                            <option value="Cold" {% if l.priority == 'Cold' %}selected{% endif %}>❄️ Cold</option>
+                                        </select>
+                                        <textarea name="details" class="form-control">{{ l.project_details }}</textarea>
+                                    </div>
+                                    <div class="modal-footer border-0"><button type="submit" class="btn btn-primary w-100">Save</button></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ctx = document.getElementById('leadChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Hot', 'Pending', 'Total'],
+            datasets: [{
+                data: [{{ hot }}, {{ pending }}, {{ total }}],
+                backgroundColor: ['#dc3545', '#ffc107', '#0d6efd'],
+                borderWidth: 0
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } }, cutout: '75%' }
+    });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
